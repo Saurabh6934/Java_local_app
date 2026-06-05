@@ -29,10 +29,14 @@ stages:
                               $mvnPath = "$(Agent.TempDirectory)\maven\apache-maven-$mavenVersion\bin"
                               
                               Write-Host "Setting PATH..."
-                              $env:PATH = "$mvnPath;$env:PATH"
-                          
-                              Write-Host "Maven Version:"
-                              & "$mvnPath\mvn.cmd" -version
+                              $env:PATH = "$mvnPath;$env:PATH"                         
+
+                              Write-Host "Running Maven Build..."
+                              & "$mvnPath\mvn.cmd" clean package -DskipTests
+
+
+                              Write-Host "Checking target folder..."
+                              dir target
       
       - task: PublishPipelineArtifact@1
         inputs:
