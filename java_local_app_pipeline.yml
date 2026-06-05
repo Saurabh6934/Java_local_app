@@ -1,0 +1,84 @@
+trigger: none
+
+pool: Default
+
+stages:
+- stage: 
+  displayName: Build 
+  jobs:
+    - job: 
+      displayName: 
+      steps:
+      - task: PowerShell@2
+        inputs:
+          targetType: 'inline'
+          script: |
+            Write-Host "Downloading Maven..."
+                              
+                              $mavenVersion = "3.9.6"
+                              $url = "https://archive.apache.org/dist/maven/maven-3/$mavenVersion/binaries/apache-maven-$mavenVersion-bin.zip"
+                          
+                              Invoke-WebRequest -Uri $url -OutFile "maven.zip"
+                          
+                              Expand-Archive maven.zip -DestinationPath "$(Agent.TempDirectory)\maven" -Force
+                          
+                              $mvnPath = "$(Agent.TempDirectory)\maven\apache-maven-$mavenVersion\bin"
+                              
+                              Write-Host "Setting PATH..."
+                              $env:PATH = "$mvnPath;$env:PATH"
+                          
+                              Write-Host "Maven Version:"
+                              & "$mvnPath\mvn.cmd" -version
+      
+      - task: PublishPipelineArtifact@1
+        inputs:
+          targetPath: '''$(System.DefaultWorkingDirectory)\target'''
+          artifact: 'Java_artifacts'
+          publishLocation: 'pipeline'
+
+- stage: 
+  jobs:
+    - job: 
+      steps:
+      - task: DownloadPipelineArtifact@2
+        inputs:
+          buildType: 'current'
+          artifactName: 'Java_artifacts'
+          targetPath: '$(Pipeline.Workspace)\artifact'''
+ 
+      - task: PowerShell@2
+        displayName: Deploy to Tomcat
+        inputs:
+          targetType: 'inline'
+          script: |
+            Write-Host "Starting Deployment..."
+
+            $artifactPath = "$(Pipeline.Workspace)\artifact"
+            $tomcatWebapps = "$(tomcatPath)\webapps"
+            $tomcatBin = "$(tomcatPath)\bin"
+
+            # WAR find
+            $warFile = Get-ChildItem "$artifactPath\*.war" | Select-Object -First 1
+
+            if ($null -eq $warFile) {
+                Write-Error "WAR file not found!"
+                exit 1
+            }
+
+            Write-Host "WAR: $($warFile.FullName)"
+
+            # Stop Tomcat
+            Write-Host "Stopping Tomcat..."
+            & "$tomcatBin\shutdown.bat"
+            Start-Sleep -Seconds 5
+
+            # Deploy WAR
+            Copy-Item $warFile.FullName -Destination $tomcatWebapps -Force
+            Write-Host "WAR copied"
+
+            # Start Tomcat
+            Write-Host "Starting Tomcat..."
+            & "$tomcatBin\startup.bat"
+
+            Write-Host "✅ Deployment Done"
+      
