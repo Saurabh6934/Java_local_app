@@ -2,11 +2,15 @@ trigger: none
 
 pool: Default
 
+
+variables:
+  tomcatPath: 'C:\Saurabh\Learning Devops Practice\Tools\apache-tomcat-9.0.118\apache-tomcat-9.0.118'
+
 stages:
-- stage: 
-  displayName: Build 
+- stage: Build 
+  displayName: Build stage
   jobs:
-    - job: 
+    - job: BuidJob
       displayName: 
       steps:
       - task: PowerShell@2
@@ -32,19 +36,21 @@ stages:
       
       - task: PublishPipelineArtifact@1
         inputs:
-          targetPath: '''$(System.DefaultWorkingDirectory)\target'''
+          targetPath: '$(System.DefaultWorkingDirectory)\target'
           artifact: 'Java_artifacts'
           publishLocation: 'pipeline'
 
-- stage: 
+- stage: Deploy
+  displayName: Deploy stage
+  dependsOn: Build
   jobs:
-    - job: 
+    - job: DeployJob
       steps:
       - task: DownloadPipelineArtifact@2
         inputs:
           buildType: 'current'
           artifactName: 'Java_artifacts'
-          targetPath: '$(Pipeline.Workspace)\artifact'''
+          targetPath: '$(Pipeline.Workspace)\artifact'
  
       - task: PowerShell@2
         displayName: Deploy to Tomcat
